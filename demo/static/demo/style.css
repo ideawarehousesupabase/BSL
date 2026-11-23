@@ -36,6 +36,17 @@ video{width:100%;height:100%;object-fit:cover}
 .sign-stage{margin:12px auto 0;max-width:520px;background:#0f172a;border-radius:12px;overflow:hidden}
 .sign-stage video{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#0f172a}
 .sign-caption{text-align:center;color:#fff;font-size:1.4em;font-weight:600;padding:10px;min-height:1.4em}
+.sign-screen{position:relative;aspect-ratio:4/3;background:#0f172a}
+.sign-screen video{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.sign-screen video.shown{opacity:1}
+.letter-card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:6em;font-weight:700}
+.letter-card[hidden]{display:none}
+.sign-gloss{text-align:center;margin:8px 0 0;letter-spacing:.02em}
+.typed-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.typed-row input{flex:1;min-width:200px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:1em}
+.controls-row .check{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn:disabled,.btn-outline:disabled{opacity:.55;cursor:default}
+.try-chips{justify-content:flex-start}
 .sign-search{display:block;width:100%;max-width:320px;margin:10px auto 0;padding:7px 12px;border:1px solid #cbd5e1;border-radius:999px;font-size:.95em;box-sizing:border-box}
 .chip[hidden]{display:none}
 .sign-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}

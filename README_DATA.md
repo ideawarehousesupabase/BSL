@@ -7,7 +7,7 @@ other dictionary words and runs in the browser. No video leaves the device.
 
 | Page | Uses | Files |
 |---|---|---|
-| Speech → Sign | Trimmed BSL clips for **1,162 words**, plus fingerspelling (a–z) for anything else | `media/signs/<word>/*.mp4`, `demo/static/demo/data/sign_clips.json`, `synonyms.json` |
+| Speech → Sign | One chosen BSL clip for each of **4,192 words and phrases** (627 phrases; letters and numbers included; 82% of the 3,000 most common English words), word forms and synonyms that lead to them, plus fingerspelling (a–z) for anything else | `media/signs/<word>/*.mp4`, `demo/static/demo/data/speech_index.json` |
 | Hand → Speech | Landmark examples of the **45 words** in `scripts/vocabulary.txt` (9 of them also as held hand shapes), the sign-embedding networks, and each user's own calibration recordings (stored in their browser) | `demo/static/demo/data/sign_templates.json` |
 | (report) | Leave-one-out accuracy, measured, not estimated | `demo/static/demo/data/eval_report.json` |
 
@@ -77,6 +77,28 @@ Deaf signers before quoting numbers to pilot partners.
 them with `scripts/add_recordings.py` (section 4). That raises accuracy for users who have not
 calibrated, and replaces third-party clips on Speech → Sign.
 
+## How Speech → Sign chooses signs
+
+1. **Which clip.** BSLDict files a word's videos under its different meanings ("like" as in similar /
+   as in enjoy). The meaning with the most clips from general dictionaries is used, then the clip
+   most of those agree with (DTW over hand landmarks), preferring clear studio sources; subject
+   glossaries (science, ICT, church signs) only when there is nothing else, and not at all when the
+   word's dictionary form has an everyday sign ("feeling" → feel) or the specialist meaning would mislead
+   ("fired" in pottery, "recover" files; `UNUSED` in `build_speech_index.py`). Letters use the studio
+   fingerspelling clips. Your own recordings (`own_*.mp4`) always come first.
+2. **Which word.** Whole phrases first ("where does it hurt", "do you need an interpreter", up to 7 words),
+   then numbers (25, 3 thousand ...), then the word itself, its dictionary form (went → go, quickly → quick),
+   BSLDict alternatives, synonyms (physician → doctor, loo → toilet, color → colour), else fingerspelling.
+   A capitalised word mid-sentence that is a first name (Grace, Mark), or any word after "my name is", is
+   fingerspelled. Past tenses whose own sign means something else (saw = proverb, felt = fabric) are shown
+   as their verb.
+3. **Order.** With "BSL word order" on (default): grammar words BSL leaves out are dropped (the, is, to,
+   auxiliary do/have), time words come first, and "not" / "can't" and a leading question word go last
+   ("Where is the toilet?" → TOILET WHERE). Off: signed English, word by word.
+
+Check after any change: `node scripts/test_speech_lookup.mjs` (rule checks plus how many words of 100
+everyday sentences get a real sign).
+
 The web app itself still only needs Django. The steps below are only needed to rebuild
 or extend the data.
 
@@ -128,8 +150,12 @@ rem copy sel\vocabulary.txt to %P%\scripts\vocabulary.txt; the held words are ch
 rem final networks: the same 4 types with --folds 0 --exclude %P%\scripts\vocabulary.txt --out-dir final_<type>, then
 .venv\Scripts\python %P%\scripts\merge_embeddings.py final_base\sign_embedding.json final_reg\sign_embedding.json final_ep150\sign_embedding.json final_bigreg\sign_embedding.json --out %P%\scripts\sign_embedding.json
 .venv\Scripts\python %P%\scripts\build_index.py --meta meta\bsldict_meta.json --clips %P%\media\signs --landmarks landmarks --out %P%\demo\static\demo\data --vocab %P%\scripts\vocabulary.txt --static-vocab %P%\scripts\static_vocabulary.txt --embedding %P%\scripts\sign_embedding.json --emb-weight 2.0
-.venv\Scripts\python %P%\scripts\build_synonyms.py --clips-index %P%\demo\static\demo\data\sign_clips.json --out %P%\demo\static\demo\data\synonyms.json --nltk-data nltk_data
+rem Speech -> Sign: one clip for each everyday word that has a downloaded video (--download fetches the rest), then the lookup data
+.venv\Scripts\python %P%\scripts\extend_speech_vocab.py --meta meta\bsldict_meta.json --raw raw_videos --clips %P%\media\signs --nltk-data nltk_data --gpu
+.venv\Scripts\python %P%\scripts\build_speech_index.py --clips %P%\media\signs --meta meta\bsldict_meta.json --landmarks landmarks --nltk-data nltk_data --out %P%\demo\static\demo\data\speech_index.json
 ```
+
+`--gpu` encodes the clips on an NVIDIA GPU (`h264_nvenc`); leave it out on a machine without one.
 
 Every step skips work that is already done, so re-running after adding words is quick.
 Clip file names keep BSLDict's original names. Some borrow a related dictionary page's name
@@ -150,7 +176,7 @@ video, 5–10 takes per sign from 2–5 signers. Then run:
 .venv\Scripts\python %P%\scripts\add_recordings.py --recordings recordings --clips %P%\media\signs --landmarks landmarks --models models
 ```
 
-Then re-run `build_index.py` (with `--vocab`) and `build_synonyms.py` from step 3. The script finds
+Then re-run `build_index.py` (with `--vocab`) and `build_speech_index.py` from step 3. The script finds
 where each sign starts and stops, saves the trimmed clip as `media/signs/<word>/own_*.mp4` (played
 first on Speech → Sign) and adds the examples for Hand → Speech. Get written consent from everyone
 recorded.

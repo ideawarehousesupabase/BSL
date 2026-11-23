@@ -1,114 +1,215 @@
-// Speech -> Sign word lookup: English text -> list of BSL clips to play.
-// Order of checks for each word: phrase (up to 3 words) -> word -> BSLDict alternative ->
-// irregular form (went -> go) -> word root (helping -> help) -> WordNet synonym -> fingerspelling.
+// Speech -> Sign: English text -> list of BSL clips to play.
+// Data: data/speech_index.json (scripts/build_speech_index.py). For each word, in order:
+//   phrase (the longest phrase that has its own sign, up to 7 words: "where does it hurt") -> number ->
+//   name (a capitalised word mid-sentence is a place/day/month sign, else it is fingerspelled) ->
+//   the word's own sign -> its dictionary form (went -> go) -> BSLDict alternative -> synonym
+//   (physician -> doctor) -> fingerspelling.
+// BSL word order (default on): grammar words BSL leaves out are dropped, time words come first, and
+// "not" / "can't" and a leading question word (what, where ...) go to the end of the clause.
+// Off: signed English, word by word (grammar words are signed when they have a sign).
 
-const CONTRACTIONS = {
-  "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "can't": 'cannot', "cannot": 'cannot',
-  "won't": 'will not', "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not', "i'm": 'i am',
-  "you're": 'you are', "we're": 'we are', "they're": 'they are', "it's": 'it is', "that's": 'that is',
-  "i've": 'i have', "i'll": 'i will', "i'd": 'i would', "let's": 'let us', "what's": 'what is',
-  "where's": 'where is', "how's": 'how is', "there's": 'there is',
+// Same as speech_data.py CONTRACTIONS / BARE, so phrase names match.
+export const CONTRACTIONS = {
+  "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "can't": 'cannot', "won't": 'will not',
+  "isn't": 'is not', "aren't": 'are not', "wasn't": 'was not', "weren't": 'were not', "haven't": 'have not',
+  "hasn't": 'has not', "hadn't": 'had not', "shouldn't": 'should not', "wouldn't": 'would not',
+  "couldn't": 'could not', "mustn't": 'must not', "i'm": 'i am', "you're": 'you are', "we're": 'we are',
+  "they're": 'they are', "it's": 'it is', "that's": 'that is', "i've": 'i have', "you've": 'you have',
+  "we've": 'we have', "they've": 'they have', "i'll": 'i will', "you'll": 'you will', "we'll": 'we will',
+  "they'll": 'they will', "he'll": 'he will', "she'll": 'she will', "i'd": 'i would', "you'd": 'you would',
+  "he's": 'he is', "she's": 'she is', "let's": 'let us', "what's": 'what is', "where's": 'where is',
+  "who's": 'who is', "how's": 'how is', "when's": 'when is', "there's": 'there is', "here's": 'here is',
 };
+const NOT_BARE = new Set(['its', 'well', 'hell', 'shell', 'were', 'id', 'ill', 'wed', 'lets']);
+const BARE = Object.fromEntries(Object.entries(CONTRACTIONS).map(([k, v]) => [k.replace("'", ''), v])
+  .filter(([k]) => !NOT_BARE.has(k)));
 
-// Grammar words that BSL usually leaves out. They are dropped only when no sign exists for them.
-const SKIP = new Set(['a', 'an', 'the', 'is', 'are', 'am', 'was', 'were', 'be', 'been', 'being', 'to', 'of',
-  'and', 'or', 'but', 'it', 'its', 'do', 'does', 'did', 'will', 'would', 'shall', 'should', 'could', 'has',
-  'have', 'had', 'that', 'this', 'these', 'those', 'at', 'in', 'on', 'for', 'with', 'by', 'from', 'as',
-  'so', 'very', 'just', 'really', 'um', 'uh', 'er', 'erm', 'let', 'us', 'there']);
+// Never signed (BSL shows these by grammar, not with a sign).
+const ALWAYS_DROP = new Set(['a', 'an', 'the', 'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'um', 'uh',
+  'er', 'erm', 'ah', 'hmm', 'mm', 'oh', 'oclock']);
+// Grammar words: dropped in BSL order; in signed English kept only when they have a sign (never fingerspelled).
+const GRAMMAR = new Set(['to', 'of', 'and', 'in', 'on', 'at', 'by', 'for', 'it', 'its', 'that', 'this', 'these',
+  'those', 'there', 'do', 'does', 'did', 'will', 'would', 'shall', 'could', 'might', 'may', 'have', 'has', 'had',
+  'than', 'as', 'so', 'just', 'very', 'really', 'let', 'into', 'onto', 'then']);
+// Grammar words that are content words in some positions (see grammarDrop).
+const PRONOUNS = new Set(['i', 'you', 'we', 'they', 'he', 'she', 'it', 'me', 'us', 'them', 'him', 'her', 'not']);
+const PARTICIPLE = /(ed|en|wn)$/;
+const PARTICIPLES = new Set(['been', 'done', 'gone', 'seen', 'made', 'had', 'got', 'said', 'told', 'heard', 'found',
+  'left', 'lost', 'bought', 'brought', 'thought', 'taught', 'caught', 'sent', 'spent', 'met', 'read', 'put', 'come',
+  'become', 'run', 'won', 'understood', 'slept', 'felt', 'kept', 'paid', 'sold']);
+// English word -> the sign BSL uses for it, when the word has no sign of its own.
+const PRONOUN_SIGN = { i: 'me', myself: 'me', mine: 'my', yours: 'your', him: 'he', himself: 'he', his: 'he',
+  her: 'she', herself: 'she', hers: 'she', them: 'they', themselves: 'they', their: 'they', theirs: 'they',
+  ourselves: 'we', us: 'we' };
+const QUESTION = new Set(['what', 'where', 'when', 'who', 'why', 'which', 'how', 'how-many', 'how-much', 'how-long',
+  'how-often', 'how-old']);
+const NEGATION = new Set(['not', 'cannot']);
+const TIME = new Set(['yesterday', 'today', 'tomorrow', 'tonight', 'last-week', 'next-week', 'next-year', 'monday',
+  'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']);
+const TIME_AFTER = new Set(['week', 'month', 'year', 'weekend', 'morning', 'afternoon', 'evening', 'night', 'monday',
+  'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'time']);  // last ... / next ...
+const CLAUSE_START = new Set(['but', 'because']);
+const MAX_PHRASE = 7;
+const BREAK = { brk: true };
 
-const NUMBER_WORDS = { 10: 'ten' };
-
-// English words whose BSL sign is filed under another word.
-const SIGN_FOR = { i: 'me', myself: 'me', mine: 'my', yours: 'your', ourselves: 'we', hey: 'hello', hiya: 'hi' };
-
-const isLetter = k => /^[a-z]$/.test(k);  // single letters are only used for fingerspelling
-
-export function tokenize(text) {
-  let s = text.toLowerCase().replace(/[’‘]/g, "'");
-  s = s.replace(/[a-z]+'[a-z]+/g, m => CONTRACTIONS[m] || m.replace(/'s$/, '').replace(/'/g, ''));
-  return s.replace(/[^a-z0-9'\s-]/g, ' ').replace(/'/g, '').split(/[\s-]+/).filter(Boolean)
-    .map(t => NUMBER_WORDS[t] || t);
-}
-
-function stems(w) {
+// Text -> [{w, cap, start}] with BREAK between clauses. cap: a capitalised word mid-sentence (a name).
+export function words(text) {
+  const s = text.replace(/[’‘]/g, "'").replace(/(\d),(?=\d{3}\b)/g, '$1')
+    .replace(/£\s?(\d+(?:\.\d+)?)/g, '$1 pounds ').replace(/(\d+(?:\.\d+)?)\s?%/g, '$1 percent ')
+    .replace(/\b(\d{1,2}):(\d{2})\b/g, '$1 $2').replace(/(\d+)\.(\d+)/g, '$1 point $2');
   const out = [];
-  if (w.endsWith('ies') && w.length > 4) out.push(w.slice(0, -3) + 'y');
-  if (w.endsWith('es') && w.length > 3) out.push(w.slice(0, -2));
-  if (w.endsWith('s') && w.length > 2) out.push(w.slice(0, -1));
-  if (w.endsWith('ing') && w.length > 4) {
-    const b = w.slice(0, -3);
-    out.push(b, b + 'e');
-    if (b.length > 2 && b.at(-1) === b.at(-2)) out.push(b.slice(0, -1));
+  let start = true;
+  for (const [raw] of s.matchAll(/[A-Za-z0-9]+(?:'[A-Za-z]+)?|[.?!;,]/g)) {
+    if (/^[.?!;,]$/.test(raw)) {
+      if (out.length && out.at(-1) !== BREAK) out.push(BREAK);
+      start = start || /[.?!]/.test(raw);
+      continue;
+    }
+    const low = raw.toLowerCase();
+    const exp = CONTRACTIONS[low] || BARE[low];
+    const parts = exp ? exp.split(' ') : [low.replace(/'s$/, '').replace(/'/g, '')];
+    const name = /^[A-Z][a-z]/.test(raw) && !start;   // "London", "Sarah" (not "I", not "GP")
+    parts.forEach((w, i) => out.push({ w, cap: name && i === 0, start: start && i === 0 }));
+    start = false;
   }
-  if (w.endsWith('ed') && w.length > 3) {
-    const b = w.slice(0, -2);
-    out.push(b, w.slice(0, -1));
-    if (b.length > 2 && b.at(-1) === b.at(-2)) out.push(b.slice(0, -1));
-    if (w.endsWith('ied')) out.push(w.slice(0, -3) + 'y');
-  }
-  if (w.endsWith('ly') && w.length > 4) out.push(w.slice(0, -2));
-  if (w.endsWith('er') && w.length > 4) out.push(w.slice(0, -2), w.slice(0, -1));
   return out;
 }
 
-export function createLookup(clipIndex, synonymIndex) {
-  const words = clipIndex.words || {};
-  const alternatives = clipIndex.alternatives || {};
-  const synonyms = (synonymIndex && synonymIndex.synonyms) || {};
-  const irregular = (synonymIndex && synonymIndex.irregular) || {};
+// Mirror of speech_data.tokens (used for phrase names).
+export function tokenize(text) { return words(text).filter(t => t !== BREAK).map(t => t.w); }
 
-  const direct = key => {
-    if (isLetter(key)) return null;
-    if (words[key]) return key;
-    const alt = alternatives[key];
-    return alt && words[alt] && !isLetter(alt) ? alt : null;
-  };
+export function createLookup(index) {
+  const signs = index.signs || {};
+  const forms = index.forms || {}, synonyms = index.synonyms || {}, alternatives = index.alternatives || {};
+  const names = new Set(index.names || []);
+  const has = k => Object.prototype.hasOwnProperty.call(signs, k);
+  const isLetter = k => /^[a-z]$/.test(k);
 
-  function resolveWord(w) {
-    if (SIGN_FOR[w] && words[SIGN_FOR[w]]) return { key: SIGN_FOR[w], via: 'word' };
-    let hit = direct(w);
-    if (hit) return { key: hit, via: hit === w ? 'word' : 'alternative' };
-    if (irregular[w] && words[irregular[w]]) return { key: irregular[w], via: 'irregular' };
-    for (const s of stems(w)) {
-      hit = direct(s) || (irregular[s] && words[irregular[s]] ? irregular[s] : null);
-      if (hit) return { key: hit, via: 'root' };
-    }
-    for (const s of [w, ...stems(w)]) {
-      if (synonyms[s] && words[synonyms[s]]) return { key: synonyms[s], via: 'synonym' };
+  const sign = (key, heard, via) => ({ kind: 'sign', key, label: signs[key].label, heard, via, url: signs[key].clip });
+
+  // cap: capitalised mid-sentence. That is a place, day or month ("London", "May"), a word like "Deaf",
+  // or a person's name: shown as its sign if it has one and is not a first name, else fingerspelled.
+  function resolve(w, cap) {
+    if (cap) return has(w) && !isLetter(w) && !names.has(w) ? { key: w, via: 'word' } : null;
+    if (w === 'may' || w === 'march') return null;                 // lower case: the verb, not the month
+    const p = PRONOUN_SIGN[w];                                      // "i" -> me ("i" is also the letter I)
+    if (p && has(p) && (!has(w) || isLetter(w))) return { key: p, via: 'word' };
+    if (has(w) && !isLetter(w)) return { key: w, via: 'word' };
+    for (const [map, via] of [[forms, 'form'], [alternatives, 'alternative'], [synonyms, 'synonym']]) {
+      if (map[w] && has(map[w])) return { key: map[w], via };
     }
     return null;
   }
 
-  // Letters without a clip still appear (as a text card) so the spelling stays complete.
+  // Letters (and digits) of a word; letters without a clip are shown as a text card.
   function fingerspell(w) {
-    return [...w].filter(ch => /[a-z0-9]/.test(ch)).map(ch => ({
-      kind: 'letter', label: ch.toUpperCase(), word: w, url: words[ch] ? words[ch].clips[0] : null,
-    }));
+    return [...w].map(ch => ({ kind: 'letter', key: ch, label: ch.toUpperCase(), word: w, url: has(ch) ? signs[ch].clip : null }));
+  }
+
+  // 25 -> 20 5, 3000 -> 3 thousand ... with the number signs there are, or null (then digit by digit).
+  const UNITS = [[1e6, ['1000000', 'million']], [1000, ['1000', 'thousand']], [100, ['100', 'hundred']]];
+  function numberKeys(n) {
+    const s = String(n);
+    if (has(s)) return [s];
+    if (n < 100) {
+      const tens = n - n % 10, units = n % 10;
+      return tens && has(String(tens)) && (!units || has(String(units))) ? [String(tens), ...(units ? [String(units)] : [])] : null;
+    }
+    for (const [big, unitKeys] of UNITS) {
+      if (n < big) continue;
+      const unit = unitKeys.find(has);
+      if (!unit) return null;
+      const head = Math.floor(n / big), rest = n % big;
+      const h = head === 1 ? [] : numberKeys(head), r = rest ? numberKeys(rest) : [];
+      return h && r ? [...h, unit, ...r] : null;
+    }
+    return null;
+  }
+
+  function number(w) {
+    const m = w.match(/^(\d+)(st|nd|rd|th)?$/);
+    if (!m) return null;
+    if (has(w)) return [sign(w, w, 'number')];
+    const keys = m[1].length < 10 && !/^0\d/.test(m[1]) ? numberKeys(Number(m[1])) : null;
+    if (keys) return keys.map(k => sign(k, w, 'number'));
+    return [...m[1]].map(d => has(d) ? sign(d, w, 'number') : d === '0' && has('zero') ? sign('zero', w, 'number')
+      : { kind: 'letter', key: d, label: d, word: w, url: null });
+  }
+
+  // Grammar-only uses that are not signed even in signed English (look at the next word):
+  // "there is" (not "over there"), auxiliary "do you" / "did not", "have eaten" (not "have a car").
+  function auxiliary(w, next) {
+    if (!next) return false;
+    if (w === 'there') return ['is', 'are', 'was', 'were'].includes(next);
+    if (['do', 'does', 'did'].includes(w)) return PRONOUNS.has(next);
+    if (['have', 'has', 'had'].includes(w)) return PARTICIPLES.has(next) || (PARTICIPLE.test(next) && !has(next)) || next === 'not';
+    return false;
+  }
+
+  // Is this word left out? BSL order: every grammar word except content uses of there / do / have.
+  // Signed English: auxiliaries, and grammar words without a sign (they are never fingerspelled).
+  function dropped(w, next, bslOrder) {
+    if (!GRAMMAR.has(w)) return false;
+    if (auxiliary(w, next)) return true;
+    if (bslOrder) return !['there', 'do', 'does', 'did', 'have', 'has', 'had'].includes(w);
+    return !resolve(w, false);
+  }
+
+  // text -> units: [{items, tag}] per clause; tag: time | question | negation | null
+  function units(text, bslOrder) {
+    const ws = words(text);
+    const clauses = [[]];
+    const said = [];                                      // words consumed so far (for "my name is ...")
+    for (let i = 0; i < ws.length;) {
+      const t = ws[i];
+      if (t === BREAK) { clauses.push([]); i++; continue; }
+      if (CLAUSE_START.has(t.w) && clauses.at(-1).length) clauses.push([]);
+      const out = clauses.at(-1);
+      let matched = 0;                                    // longest phrase sign (never across a clause break)
+      for (let n = MAX_PHRASE; n >= 2 && !matched; n--) {
+        const run = ws.slice(i, i + n);
+        if (run.length < n || run.includes(BREAK)) continue;
+        const key = run.map(x => x.w).join('-');
+        if (has(key)) { out.push({ items: [sign(key, run.map(x => x.w).join(' '), 'phrase')], key }); matched = n; }
+      }
+      if (matched) { said.push(...ws.slice(i, i + matched).map(x => x.w)); i += matched; continue; }
+      const next = ws[i + 1] && ws[i + 1] !== BREAK ? ws[i + 1].w : null;
+      i++;
+      const w = t.w;
+      const nameCue = ['called', 'named'].includes(said.at(-1)) || (said.at(-2) === 'name' && said.at(-1) === 'is');
+      said.push(w);
+      if (ALWAYS_DROP.has(w)) continue;
+      if (nameCue && !GRAMMAR.has(w) && !/^\d/.test(w)) { out.push({ items: fingerspell(w), key: w, spelled: true }); continue; }
+      if (/^\d/.test(w)) {
+        const nums = number(w);
+        out.push({ items: nums || fingerspell(w), key: w });
+        continue;
+      }
+      if (!t.cap && dropped(w, next, bslOrder)) continue;
+      const hit = resolve(w, t.cap);
+      if (hit) out.push({ items: [sign(hit.key, w, hit.via)], key: hit.key });
+      else if (!GRAMMAR.has(w)) out.push({ items: fingerspell(w), key: w, spelled: true });
+    }
+    return clauses.filter(c => c.length);
+  }
+
+  // BSL order inside one clause: time first, then the rest, then not / can't, then a leading question word.
+  function reorder(clause) {
+    const time = [], rest = [];
+    for (let k = 0; k < clause.length; k++) {
+      const u = clause[k], nxt = clause[k + 1];
+      if (TIME.has(u.key)) time.push(u);
+      else if ((u.key === 'last' || u.key === 'next') && nxt && TIME_AFTER.has(nxt.key)) { time.push(u, nxt); k++; }
+      else rest.push(u);
+    }
+    const q = rest.length > 1 && QUESTION.has(rest[0].key) ? rest.shift() : null;
+    const neg = rest.filter(u => NEGATION.has(u.key) && rest.length > 1);
+    return [...time, ...rest.filter(u => !neg.includes(u)), ...neg, ...(q ? [q] : [])];
   }
 
   // Returns the playlist for a piece of text.
-  return function translate(text) {
-    const tokens = tokenize(text);
-    const items = [];
-    for (let i = 0; i < tokens.length;) {
-      let matched = false;
-      for (let n = Math.min(3, tokens.length - i); n >= 2; n--) {
-        const key = direct(tokens.slice(i, i + n).join('-'));
-        if (key) {
-          items.push({ kind: 'sign', label: words[key].label, heard: tokens.slice(i, i + n).join(' '), via: 'phrase', url: words[key].clips[0] });
-          i += n; matched = true; break;
-        }
-      }
-      if (matched) continue;
-      const w = tokens[i];
-      const hit = resolveWord(w);
-      if (hit) {
-        items.push({ kind: 'sign', label: words[hit.key].label, heard: w, via: hit.via, url: words[hit.key].clips[0] });
-      } else if (!SKIP.has(w)) {
-        items.push(...fingerspell(w));
-      }
-      i++;
-    }
-    return items;
+  return function translate(text, { bslOrder = true } = {}) {
+    const cs = units(text, bslOrder);
+    return (bslOrder ? cs.map(reorder) : cs).flat().flatMap(u => u.items);
   };
 }

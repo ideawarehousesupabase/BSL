@@ -10,7 +10,7 @@ For every video this script:
   2. runs MediaPipe hand + body tracking and finds where the sign starts and stops (hand movement),
   3. saves the trimmed sign as media/signs/<word>/own_<file>.mp4 (played first on Speech -> Sign),
   4. writes landmarks to <landmark_dir>/own_<word>_<file>.json (examples for Hand -> Speech).
-Then re-run build_index.py (with --vocab) and build_synonyms.py.
+Then re-run build_index.py (with --vocab) and build_speech_index.py.
 
 Recording tips: plain background, good light, waist-up, start and end with hands down,
 one sign per video, 5-10 takes per sign from 2-5 signers.

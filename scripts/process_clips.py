@@ -27,13 +27,15 @@ def _ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def trim(src: Path, dst: Path, start: int, end: int) -> None:
+def trim(src: Path, dst: Path, start: int, end: int, gpu: bool = False) -> None:
+    """gpu=True encodes on an NVIDIA GPU (h264_nvenc) instead of the CPU (libx264); same size and quality range."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     vf = (f"fps=25,scale=-2:360,trim=start_frame={start}:end_frame={end + 1},"
           "setpts=PTS-STARTPTS")
+    enc = (["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "30", "-b:v", "0"] if gpu
+           else ["-c:v", "libx264", "-crf", "28", "-preset", "veryfast"])
     cmd = [_ffmpeg(), "-y", "-loglevel", "error", "-i", str(src), "-vf", vf, "-an",
-           "-c:v", "libx264", "-crf", "28", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-           "-movflags", "+faststart", str(dst)]
+           *enc, "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(dst)]
     subprocess.run(cmd, check=True, timeout=300)
 
 

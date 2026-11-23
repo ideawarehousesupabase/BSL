@@ -269,7 +269,9 @@ export class SignSession {
       const st = index?.static ? matchStatic(this.heldFrames(), index) : null;
       const stOk = st && !st.demo && st.distance <= this.o.distSlack * index.static.threshold && st.confidence >= confThresh;
       const voteOk = vote.g && vote.n >= Math.ceil(vote.total / 2);
-      const mv = voteOk && !vote.google && index?.signs.length ? matchSequence(this.signFrames(true), index) : null;
+      // the dictionary movement is checked when only our rules read a demo gesture, or when nothing matched
+      const needMove = (voteOk && !vote.google) || (!voteOk && !stOk);
+      const mv = needMove && index?.signs.length ? matchSequence(this.signFrames(true), index) : null;
       const mvOk = !!mv && mv.distance <= this.o.distSlack * index.threshold && mv.confidence >= confThresh;
       const last = this.segment[this.segment.length - 1]?.gesture;
       this.o.onDebug?.({ path: 'held shape', movement: mv && { label: mv.label, confidence: mv.confidence, accepted: mvOk, next: mv.runnerUp }, movingMs: Math.round(this.movingMs()), vote: vote.counts,
@@ -290,6 +292,9 @@ export class SignSession {
         this.emit(mv.label, mv.confidence, `sign match${mv.runnerUp ? ` (next: ${mv.runnerUp})` : ''} · ${Math.round(this.o.now() - t0)} ms`);
       } else if (voteOk) {
         this.emit(vote.g, vote.conf, how);             // Three / Four, or a demo gesture Google was unsure of, from our rules
+      } else if (mvOk) {
+        // no demo gesture and no held word: a short moving sign that ended in a still hand
+        this.emit(mv.label, mv.confidence, `sign match${mv.runnerUp ? ` (next: ${mv.runnerUp})` : ''} · ${Math.round(this.o.now() - t0)} ms`);
       } else {
         this.o.onUnsure?.(st ? `Not sure — closest held sign: ${st.label} (${st.confidence}%)`
           : 'Not sure — hold the sign still at its place, or make the sign with its movement', st ? st.confidence : 0);
