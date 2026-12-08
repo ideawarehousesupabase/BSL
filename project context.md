@@ -21,7 +21,7 @@ before changing anything.
   - Django 5.2.7 + SQLite; all translation logic is browser JavaScript.
   - A git repo exists (first commit "first commit"); the user pushes to GitHub themselves.
 - **Agreed scope:** improve only the client's two features, using open data:
-  - **Hand → Speech** (sign → spoken English)
+  - **Sign → Speech** (sign → spoken English)
   - **Speech → Sign** (spoken English → BSL video)
 
 ### User rules and preferences (keep following these)
@@ -29,7 +29,7 @@ before changing anything.
 - **Scope:** no new admin, CSV-upload or other features; don't add Firebase (stay in the client's Django stack).
 - **ML:** first "no AI training"; from 27 Oct ML is allowed. The user said: "you have full freedom … make 40 words
   in a working condition for hand to speech, it can be ANY 40 words".
-- **Hand → Speech constraints:** must work without calibration by the client, with no own recordings available,
+- **Sign → Speech constraints:** must work without calibration by the client, with no own recordings available,
   and run in the browser.
 - **Honest numbers:** quote measured numbers only, never estimates. Small-data selection is heavily flattering, so always give
   honest (locked-away / held-out) figures.
@@ -43,7 +43,7 @@ before changing anything.
 
 ## 2. What the client's code originally did (analysis, 21 Oct)
 
-- **Hand → Speech:**
+- **Sign → Speech:**
   - Legacy `@mediapipe/hands` (unpinned CDN) plus hard-coded if/else rules on finger states.
   - 9 one-handed generic gestures: Hello, Four, Three, Peace, Help, Good job, No, Stop, Love.
   - Problems:
@@ -106,7 +106,7 @@ All accuracy figures are from automated tests on BSLDict clips by signers other 
   - Lookup order: phrase → word → alternative word → irregular form → word stem → WordNet synonym → fingerspelling a–z.
   - A video player plays the clips in order (speed and replay controls, auto-restarting microphone). No emoji.
   - 209 words had clips at this point.
-- **Hand → Speech:** template matching with no training.
+- **Sign → Speech:** template matching with no training.
   - **Per-frame features:** 53 numbers.
     - Per hand: 18 finger-joint angles and spreads, 5 orientation values, 2 for wrist location relative to the shoulders.
     - Two hand slots (dominant / other) plus a body flag.
@@ -209,7 +209,7 @@ All accuracy figures are from automated tests on BSLDict clips by signers other 
 
 ## 5. Current status (28 Oct 2026)
 
-### Hand → Speech: 45 BSL words + 9 demo gestures, no calibration needed
+### Sign → Speech: 45 BSL words + 9 demo gestures, no calibration needed
 **Words:** agree, baby, black, boat, brother, cake, chocolate, choose, dark, date, daughter, dinner, donkey, door, England, father,
 fog, frog, fruit, goodbye, helicopter, how, how much, I understand, internet, interview, life, many, orange, own, partner,
 picture, plant, rabbit, rat, sad, stop, Sunday, tea, temperature, tool, weekend, what, when, yesterday.
@@ -244,6 +244,21 @@ picture, plant, rabbit, rat, sad, stop, Sunday, tea, temperature, tool, weekend,
 - Fingerspelling for everything else; no emoji.
 - Chrome or Edge needed (Web Speech API; it sends audio to Google, so tell the client because of the GDPR claims).
 
+### Update (8 Dec 2026) — this replaces the numbers above where they differ
+- **Sign → Speech:** 44 words (goodbye removed: too close to Hello) + 8 demo gestures (Stop removed). Held-out
+  top-1 71.8% (216 clips). GPU-retrained networks (vocabulary trained in, time warp, other architectures) gave no
+  gain beyond test noise, so they were not deployed. A short moving sign that ends in a still hand now uses the
+  movement match (`sign_session.js`): session test 25 fps 133/216 right (was 130), 7 fps 125 (was 121).
+- **Speech → Sign rebuilt (22–23 Nov):** 4,195 signs incl. 630 whole phrases (`speech_index.json`, built by
+  `build_speech_index.py`; clips added by `extend_speech_vocab.py`, 414 MB in `media/signs`). Clip per word by its
+  everyday meaning; word forms, synonyms, US spellings, names fingerspelled, numbers, BSL word order option,
+  typed input. 98.8% of content words in 100 everyday sentences get a real sign (was 89.3%); 82% of the 3,000
+  most common English words. Test: `node scripts/test_speech_lookup.mjs` (35 rule checks).
+- **Security / deployment (8 Dec):** secret key, debug, allowed hosts and HTTPS come from environment variables
+  or a local `.env` (see `env.example`); no automatic admin/admin123 any more; password rules on signup;
+  WhiteNoise serves static files and the sign clips with debug off; `manage.py check --deploy` passes (only the
+  optional HSTS subdomain/preload warnings). Deployment steps: `README.txt`.
+
 ---
 
 ## 6. Project files (what each does)
@@ -253,10 +268,10 @@ GestureFlow-BSL-Translator-main/
   manage.py, bsl_full_v1/ (settings: MEDIA_URL/MEDIA_ROOT added; urls serve /media/), demo/ (Django app)
   demo/views.py, urls.py          pages: / , /speech-to-sign/, login/signup/logout, /subscription/, /contact/, /admin/
   templates/base.html             footer credits (BSLDict, MediaPipe, WordNet)
-  demo/templates/demo/index.html  Hand→Speech page (status, ?debug=1 box, calibration panel, "Signs I can recognise", Confidence slider default 40)
+  demo/templates/demo/index.html  Sign → Speech page (status, ?debug=1 box, calibration panel, "Signs I can recognise", Confidence slider default 40)
   demo/templates/demo/speech.html Speech→Sign page (video player)
   demo/static/demo/
-    script.js          Hand→Speech page controller: camera, GestureRecognizer + PoseLandmarker (CDN tasks-vision 1.1.1, self-hosted models),
+    script.js          Sign → Speech page controller: camera, GestureRecognizer + PoseLandmarker (CDN tasks-vision 1.1.1, self-hosted models),
                        frame loop (crash-proof), calibration UI, sign list, speech output (en-GB), sentence combos
     sign_session.js    splits the live stream into signs; held-shape vs moving routing; precedence rules; time-based (any fps)
     sign_matcher.js    features, DTW, sign embedding (embed/unpackEmbedding), matchSequence, matchStatic — mirrors sign_features.py
@@ -328,14 +343,15 @@ python manage.py runserver
 ```
 - Open http://127.0.0.1:8000/ in Chrome or Edge and press Ctrl+F5 after data changes.
 - `/?debug=1` shows why each sign was or wasn't recognised.
-- Demo admin account: admin / admin123.
+- No default admin account any more: `python manage.py createsuperuser` (or set AUTO_ADMIN_PASSWORD, see `env.example`).
+  A local database made before 8 Dec still has admin / admin123: change it with `python manage.py changepassword admin`.
 
 **Rebuild the data (with the current word lists and networks):**
 ```
 cd C:\Users\devan\bsl-data
 set P=..\OneDrive\Desktop\Innovator One\ankur and pritesh\GestureFlow-BSL-Translator-main
 .venv\Scripts\python -I "%P%\scripts\build_index.py" --meta meta\bsldict_meta.json --clips "%P%\media\signs" --landmarks pool\landmarks --out "%P%\demo\static\demo\data" --vocab "%P%\scripts\vocabulary.txt" --static-vocab "%P%\scripts\static_vocabulary.txt" --embedding "%P%\scripts\sign_embedding.json" --emb-weight 2.0
-.venv\Scripts\python -I "%P%\scripts\build_synonyms.py" --clips-index "%P%\demo\static\demo\data\sign_clips.json" --out "%P%\demo\static\demo\data\synonyms.json" --nltk-data nltk_data
+.venv\Scripts\python -I "%P%\scripts\build_speech_index.py" --clips "%P%\media\signs" --meta meta\bsldict_meta.json --landmarks pool\landmarks --nltk-data nltk_data --out "%P%\demo\static\demo\data\speech_index.json"
 ```
 The full pipeline (candidates → download → landmarks → 4 k-fold networks → select_words → final networks → merge → build)
 is written out in `README_DATA.md` §3.
@@ -374,5 +390,6 @@ venv\Scripts\python manage.py check
   - temporal-convolution or transformer networks;
   - metric-learning losses (triplet / prototypical);
   - test-time augmentation.
-- **Security** before any deployment: hard-coded SECRET_KEY, DEBUG=True, auto admin/admin123, empty ALLOWED_HOSTS.
+- **Security:** done 8 Dec (see the update in §5). Still needed on the real server: HTTPS and its own `.env`.
+- **On-device speech recognition** (e.g. Whisper in the browser) so Speech → Sign works in every browser and no audio goes to Google.
 - **Subscription prices** in the app don't match the business plan.

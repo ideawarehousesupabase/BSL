@@ -7,11 +7,11 @@ other dictionary words and runs in the browser. No video leaves the device.
 
 | Page | Uses | Files |
 |---|---|---|
-| Speech → Sign | One chosen BSL clip for each of **4,192 words and phrases** (627 phrases; letters and numbers included; 82% of the 3,000 most common English words), word forms and synonyms that lead to them, plus fingerspelling (a–z) for anything else | `media/signs/<word>/*.mp4`, `demo/static/demo/data/speech_index.json` |
-| Hand → Speech | Landmark examples of the **45 words** in `scripts/vocabulary.txt` (9 of them also as held hand shapes), the sign-embedding networks, and each user's own calibration recordings (stored in their browser) | `demo/static/demo/data/sign_templates.json` |
+| Speech → Sign | One chosen BSL clip for each of **4,195 words and phrases** (630 phrases; letters and numbers included; 82% of the 3,000 most common English words), word forms and synonyms that lead to them, plus fingerspelling (a–z) for anything else | `media/signs/<word>/*.mp4`, `demo/static/demo/data/speech_index.json` |
+| Sign → Speech | Landmark examples of the **45 words** in `scripts/vocabulary.txt` (9 of them also as held hand shapes), the sign-embedding networks, and each user's own calibration recordings (stored in their browser) | `demo/static/demo/data/sign_templates.json` |
 | (report) | Leave-one-out accuracy, measured, not estimated | `demo/static/demo/data/eval_report.json` |
 
-## How Hand → Speech recognises signs
+## How Sign → Speech recognises signs
 
 1. MediaPipe finds 21 points per hand and the shoulders, in every camera frame.
 2. Each hand point is smoothed over 5 frames. Each frame then becomes: finger-joint bend angles and
@@ -130,7 +130,7 @@ refuses anything except numpy arrays, and never load it with plain `pickle.load`
 - `scripts/wordlist_candidates.txt`: the 1,071 everyday BSLDict words with at least 3 clips
   (made by `scripts/make_candidates.py`; specialist glossaries and religious terms left out). These are
   downloaded; Speech → Sign plays all of them.
-- `scripts/vocabulary.txt` / `scripts/static_vocabulary.txt`: the words recognised on **Hand → Speech**
+- `scripts/vocabulary.txt` / `scripts/static_vocabulary.txt`: the words recognised on **Sign → Speech**
   (moving / also held), chosen by `scripts/select_words.py`.
 
 ## 3. Build
@@ -178,7 +178,7 @@ video, 5–10 takes per sign from 2–5 signers. Then run:
 
 Then re-run `build_index.py` (with `--vocab`) and `build_speech_index.py` from step 3. The script finds
 where each sign starts and stops, saves the trimmed clip as `media/signs/<word>/own_*.mp4` (played
-first on Speech → Sign) and adds the examples for Hand → Speech. Get written consent from everyone
+first on Speech → Sign) and adds the examples for Sign → Speech. Get written consent from everyone
 recorded.
 
 ## Keeping Python and JavaScript in step

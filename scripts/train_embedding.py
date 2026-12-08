@@ -5,7 +5,7 @@ Instead the network is trained on ~1,000 OTHER dictionary words to map a sign (1
 features, the same input as sign_matcher.js) to 64 numbers, such that clips of the same word by
 different signers come out close together and different words far apart. New words are then
 recognised by comparing with their dictionary examples in this space (nearest example), exactly like
-the DTW matcher, so no clips of the Hand -> Speech words are needed for training.
+the DTW matcher, so no clips of the Sign -> Speech words are needed for training.
 
 The browser runs it as plain JavaScript (sign_matcher.js `embed`): three small matrix multiplications.
 
@@ -176,7 +176,7 @@ def main() -> None:
     p.add_argument("--words", type=Path, required=True)
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--folds", type=int, default=5)
-    p.add_argument("--exclude", type=Path, help="words never used for training (the Hand -> Speech vocabulary)")
+    p.add_argument("--exclude", type=Path, help="words never used for training (the Sign -> Speech vocabulary)")
     p.add_argument("--hidden", default="256,128", help="hidden layer sizes")
     p.add_argument("--epochs", type=int, default=EPOCHS)
     p.add_argument("--copies", type=int, default=COPIES)

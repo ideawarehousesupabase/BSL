@@ -1,6 +1,6 @@
 """Add BSL clips for everyday words to Speech -> Sign (media/signs/<word>/), one clip per word.
 
-Hand -> Speech needs several clips per word; Speech -> Sign only needs one good clip, so many more words
+Sign -> Speech needs several clips per word; Speech -> Sign only needs one good clip, so many more words
 can be shown as a real sign instead of being fingerspelled. Chosen:
   * every BSLDict word that is one of the N most common English words, or the dictionary form of one
     ("children" -> child);

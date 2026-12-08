@@ -172,7 +172,7 @@ def main() -> None:
     p.add_argument("--landmarks", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--media-url", default="/media/signs/")
-    p.add_argument("--vocab", type=Path, required=True, help="words recognised on Hand -> Speech (vocabulary.txt)")
+    p.add_argument("--vocab", type=Path, required=True, help="words recognised on Sign -> Speech (vocabulary.txt)")
     p.add_argument("--static-vocab", type=Path, help="words also recognised from a held hand shape (no movement)")
     p.add_argument("--embedding", type=Path, help="sign_embedding.json from train_embedding.py (combined with DTW)")
     p.add_argument("--emb-weight", type=float, default=1.0, help="weight of the embedding against DTW")

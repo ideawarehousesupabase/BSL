@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path('', views.index, name='index'),
     path('speech-to-sign/', views.speech_to_sign, name='speech_to_sign'),
+    path('health/', views.health, name='health'),
 
     path('signup/', views.signup_view, name='signup'),
     path('login/', views.login_view, name='login'),

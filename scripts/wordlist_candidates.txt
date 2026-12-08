@@ -1,4 +1,4 @@
-# Candidate words for Hand -> Speech, most common first (made by make_candidates.py)
+# Candidate words for Sign -> Speech, most common first (made by make_candidates.py)
 to
 and
 i

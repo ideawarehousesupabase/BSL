@@ -1,0 +1,27 @@
+# Render blueprint: New > Blueprint in the Render dashboard, pick this repository.
+# Fill in DATABASE_URL (Supabase "Session pooler" string) and the admin login when Render asks.
+services:
+  - type: web
+    name: bsl-translator
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    # migrate on start (the free plan has no pre-deploy step); it also creates the admin account if set below
+    startCommand: python manage.py migrate --noinput && gunicorn bsl_full_v1.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.11
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_HTTPS
+        value: "1"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTO_ADMIN_USERNAME
+        sync: false
+      - key: AUTO_ADMIN_PASSWORD
+        sync: false

@@ -9,5 +9,5 @@ urlpatterns = [
     path('', include('demo.urls')),
 ]
 
-# Serve the sign clips during development (use a web server or object storage in production)
+# Sign clips are served by WhiteNoise (bsl_full_v1/wsgi.py); this also serves clips added while DEBUG is on.
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

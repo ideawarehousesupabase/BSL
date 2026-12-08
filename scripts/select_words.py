@@ -1,4 +1,4 @@
-"""Choose the Hand -> Speech vocabulary from a large pool of dictionary words (no training).
+"""Choose the Sign -> Speech vocabulary from a large pool of dictionary words (no training).
 
 Moving signs: only words with at least 4 dictionary clips are considered (several signers). Every clip
 (with live-like jitter, read either hand as dominant) is compared with all other clips; its margin is how
@@ -318,7 +318,7 @@ def main() -> None:
         print(f"  LOCKED-CLIP accuracy (honest): {lo}/{lt} = {lo / max(1, lt):.3f} over {len(h_locked)} words")
     print("  ", " ".join(f"{w}:{s_rep[w][0]}/{s_rep[w][1]}" for w in sorted(held, key=lambda w: -freq[w])))
 
-    head = ("# Signs recognised on the Hand -> Speech page (BSLDict spelling), chosen by select_words.py from\n"
+    head = ("# Signs recognised on the Sign -> Speech page (BSLDict spelling), chosen by select_words.py from\n"
             "# the common dictionary words in wordlist_candidates.txt: the ones the matcher tells apart best.\n"
             "# build_index.py --vocab uses exactly these words. The 9 demo gestures are separate.\n")
     a.out_moving.write_text(head + " ".join(sorted(moving)) + "\n", encoding="utf-8")

@@ -2,8 +2,9 @@
 :root{--accent:#3aa6ff;--text:#0f172a;--muted:#64748b;--bg:#f6f7fb}
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text)}
-.nav{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--accent);color:#fff}
-.nav a{color:#fff;text-decoration:none;margin-left:10px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.18)}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:12px 16px;background:var(--accent);color:#fff}
+.nav nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.nav a{color:#fff;text-decoration:none;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.18);white-space:nowrap}
 .nav a:hover{background:rgba(255,255,255,.28)}
 .brand{font-weight:700}
 .container{max-width:1024px;margin:22px auto;padding:0 14px}

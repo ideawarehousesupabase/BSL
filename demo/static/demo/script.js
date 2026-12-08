@@ -1,4 +1,4 @@
-// Hand -> Speech: live BSL sign recognition with MediaPipe hand/pose landmarks.
+// Sign -> Speech: live BSL sign recognition with MediaPipe hand/pose landmarks.
 // Signs are recognised by comparing the movement with recorded BSLDict examples
 // (sign_matcher.js, via sign_session.js); the original demo gestures still work through gesture_rules.js.
 import { FilesetResolver, GestureRecognizer, PoseLandmarker }

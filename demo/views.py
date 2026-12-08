@@ -1,15 +1,26 @@
 
+from django.db import connection
+from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_http_methods
 
 from .models import Subscription, Feedback
 
 def index(request):
     return render(request, 'demo/index.html', {'username': request.user.username if request.user.is_authenticated else ''})
+
+def health(request):
+    """For uptime monitors and the host's health check: also touches the database, so a free database
+    (e.g. Supabase, paused after a week unused) stays active."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT 1')
+    return HttpResponse('ok', content_type='text/plain')
 
 def speech_to_sign(request):
     return render(request, 'demo/speech.html', {'username': request.user.username if request.user.is_authenticated else ''})
@@ -22,6 +33,12 @@ def signup_view(request):
         if not u or not p:
             messages.error(request, "Username and password required.")
         else:
+            try:
+                validate_password(p, User(username=u))
+            except ValidationError as e:
+                for problem in e.messages:
+                    messages.error(request, problem)
+                return render(request, 'demo/signup.html')
             if User.objects.filter(username=u).exists():
                 messages.error(request, "Username already exists.")
             else:

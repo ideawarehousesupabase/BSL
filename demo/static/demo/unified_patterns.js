@@ -1,4 +1,4 @@
-// Sign sequences that become a full English sentence on the Hand -> Speech page.
+// Sign sequences that become a full English sentence on the Sign -> Speech page.
 // Keys are the recognised sign names in order (lower case, space separated).
 window.UNIFIED_PATTERNS = {
   "hello peace": { sentence: "Hello, how are you?" },

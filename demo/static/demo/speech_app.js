@@ -134,7 +134,9 @@ const FATAL = {
   'not-allowed': 'microphone permission denied — allow the microphone for this site, or type below.',
   'service-not-allowed': 'speech recognition is blocked in this browser — type below instead.',
   'audio-capture': 'no microphone found — connect one, or type below.',
-  'network': 'speech recognition needs an internet connection — type below instead.',
+  // The browser could not reach its speech service: offline, a VPN / firewall, or a browser without one
+  // (Brave, Opera, Vivaldi, plain Chromium have the button but no service).
+  'network': "the browser's speech service can't be reached — use Google Chrome or Microsoft Edge, turn off any VPN, or type below.",
   'language-not-supported': 'British English speech recognition is not available here — type below instead.',
 };
 

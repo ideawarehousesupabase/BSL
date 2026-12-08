@@ -1,4 +1,4 @@
-"""Write the list of BSLDict words worth testing for Hand -> Speech (scripts/wordlist_candidates.txt).
+"""Write the list of BSLDict words worth testing for Sign -> Speech (scripts/wordlist_candidates.txt).
 
 A candidate is an everyday English word or phrase with at least MIN_CLIPS dictionary clips (so it can be
 tested against other signers). Specialist glossaries (ICT, science) and religious vocabulary are left out,
@@ -45,7 +45,7 @@ def main() -> None:
         if f >= MIN_ZIPF:
             words.append((f, w))
     words.sort(reverse=True)
-    a.out.write_text("# Candidate words for Hand -> Speech, most common first (made by make_candidates.py)\n"
+    a.out.write_text("# Candidate words for Sign -> Speech, most common first (made by make_candidates.py)\n"
                      + "\n".join(w for _, w in words) + "\n", encoding="utf-8")
     print(f"{len(words)} candidate words, {sum(clips[w] for _, w in words)} clips -> {a.out}")
 
