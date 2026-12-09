@@ -3,7 +3,6 @@ venv/
 .venv/
 __pycache__/
 *.py[cod]
-*.pyo
 
 # Django
 db.sqlite3
@@ -13,13 +12,13 @@ staticfiles/
 # Environment / secrets
 .env
 .env.*
+!.env.example
 
-# macOS
+# OS and editors
 .DS_Store
-
-# IDE
 .vscode/
 .idea/
+.claude/
 
 # Logs
 *.log

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Subscription{% endblock %}
+{% block content %}
+<section class='hero'>
+  <h2>Your Subscriptions</h2>
+  <form method='post' class='plans'>
+    {% csrf_token %}
+    {% for value, label in plans %}
+      <button class='card' name='plan' value='{{ value }}' type='submit'>{{ label }}</button>
+    {% endfor %}
+  </form>
+  <h3>History</h3>
+  <ul>
+    {% for item in history %}
+      <li>{{ item.created_at|date:"Y-m-d H:i" }} — {{ item.get_plan_display }}</li>
+    {% empty %}
+      <li>No subscriptions yet.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Contact{% endblock %}
+{% block content %}
+<div class='form-wrap'>
+  <h2>Contact us</h2>
+  {% for field in form %}{% for error in field.errors %}<p class='form-error'>{{ field.label }}: {{ error }}</p>{% endfor %}{% endfor %}
+  <form method='post'>
+    {% csrf_token %}
+    <input name='email' type='email' placeholder='Your email (optional)' value='{{ form.email.value|default:"" }}'>
+    <textarea name='message' rows='5' placeholder='Write your message...' required>{{ form.message.value|default:"" }}</textarea>
+    <button class='btn' type='submit'>Send</button>
+  </form>
+</div>
+{% endblock %}

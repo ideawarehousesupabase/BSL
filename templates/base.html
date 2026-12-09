@@ -1,33 +1,37 @@
-
-<!doctype html><html lang='en'>
+{% load static %}<!doctype html>
+<html lang='en'>
 <head>
-<meta charset='utf-8'/><meta name='viewport' content='width=device-width, initial-scale=1'/>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
 <title>{% block title %}BSL Translator{% endblock %}</title>
-<link rel='stylesheet' href='/static/demo/style.css'/>
+<link rel='stylesheet' href='{% static "css/site.css" %}'>
 </head>
 <body>
 <header class='nav'>
   <div class='brand'>🖐️ BSL Translator</div>
   <nav>
-    <a href='/'>Sign → Speech</a>
-    <a href='/speech-to-sign/'>Speech → Sign</a>
-    <a href='/subscription/'>Subscription</a>
-    <a href='/contact/'>Contact</a>
+    <a href='{% url "sign_to_speech" %}'>Sign → Speech</a>
+    <a href='{% url "speech_to_sign" %}'>Speech → Sign</a>
+    <a href='{% url "subscription" %}'>Subscription</a>
+    <a href='{% url "contact" %}'>Contact</a>
     {% if user.is_authenticated %}
       <span class='welcome'>Hi, {{ user.username }}</span>
-      <a href='/logout/'>Logout</a>
+      <form method='post' action='{% url "logout" %}' class='nav-form'>
+        {% csrf_token %}<button type='submit' class='nav-button'>Logout</button>
+      </form>
     {% else %}
-      <a href='/login/'>Login</a>
-      <a href='/signup/'>Signup</a>
+      <a href='{% url "login" %}'>Login</a>
+      <a href='{% url "signup" %}'>Signup</a>
     {% endif %}
   </nav>
 </header>
 <main class='container'>
-  {% for m in messages %}<div class='flash'>{{ m }}</div>{% endfor %}
+  {% for message in messages %}<div class='flash'>{{ message }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
-<footer class='footer'>© 2026 BSL Translator Prototype
+<footer class='footer'>© 2026 BSL Translator
   <div class='data-credit'>Sign videos: BSLDict, University of Oxford VGG (CC BY 4.0; video copyright remains with the original owners) · Synonyms: Princeton WordNet · Hand tracking and gesture model: Google MediaPipe (Apache 2.0)</div>
 </footer>
+{% block scripts %}{% endblock %}
 </body>
 </html>

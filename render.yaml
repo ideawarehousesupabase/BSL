@@ -1,5 +1,4 @@
-# Render blueprint: New > Blueprint in the Render dashboard, pick this repository.
-# Fill in DATABASE_URL (Supabase "Session pooler" string) and the admin login when Render asks.
+# Render blueprint (New > Blueprint in the Render dashboard). See docs/deployment.md.
 services:
   - type: web
     name: bsl-translator
@@ -7,8 +6,8 @@ services:
     plan: free
     region: frankfurt
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    # migrate on start (the free plan has no pre-deploy step); it also creates the admin account if set below
-    startCommand: python manage.py migrate --noinput && gunicorn bsl_full_v1.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    # migrate on start: the free plan has no pre-deploy step
+    startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60
     healthCheckPath: /health/
     envVars:
       - key: PYTHON_VERSION

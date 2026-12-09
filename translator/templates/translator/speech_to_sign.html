@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Speech → Sign{% endblock %}
+{% block content %}
+<section class='hero'>
+  <h1>Speech → Sign (BSL video)</h1>
+  <p class='muted'>Speak or type in English. Each word or phrase is shown as a British Sign Language video clip; words without a clip, and names, are fingerspelled.</p>
+  <p class='muted small' id='speechStatus'>Loading the sign dictionary…</p>
+
+  <div class='controls-row'>
+    <button id='startRec' class='btn'>Start Listening</button>
+    <button id='stopRec' class='btn-outline'>Stop</button>
+    <button id='replaySigns' class='btn-outline'>Replay</button>
+    <button id='clearRec' class='btn-danger'>Clear</button>
+    <label class='muted'>Speed
+      <select id='signSpeed'>
+        <option value='0.75'>0.75×</option>
+        <option value='1' selected>1×</option>
+        <option value='1.25'>1.25×</option>
+        <option value='1.5'>1.5×</option>
+      </select>
+    </label>
+    <label class='muted check' title='Time words first, question words and "not" last, grammar words left out, as in BSL. Off: signed English, word by word.'>
+      <input type='checkbox' id='bslOrder' checked> BSL word order
+    </label>
+  </div>
+
+  <form class='typed-row' id='typedForm'>
+    <input type='text' id='typedText' placeholder='Or type a sentence, then press Enter' autocomplete='off' aria-label='Sentence to sign'>
+    <button type='submit' class='btn-outline'>Show signs</button>
+  </form>
+
+  <div class='result' id='heard'>Heard: —</div>
+
+  <div class='sign-stage'>
+    <div class='sign-screen'>
+      <video id='signPlayer' class='shown' playsinline muted preload='auto'></video>
+      <video id='signPlayerNext' playsinline muted preload='auto'></video>
+      <div class='letter-card' id='letterCard' hidden></div>
+    </div>
+    <div class='sign-caption' id='signCaption'>—</div>
+  </div>
+  <p class='sign-gloss muted' id='signGloss'></p>
+  <div class='sign-chips' id='signChips'></div>
+
+  <h3>Try saying (or click)</h3>
+  <div class='sign-chips try-chips'>
+    <button type='button' class='chip' data-say='Hello, how are you?'>Hello, how are you?</button>
+    <button type='button' class='chip' data-say='Where does it hurt?'>Where does it hurt?</button>
+    <button type='button' class='chip' data-say='I have a headache and I feel sick.'>I have a headache and I feel sick.</button>
+    <button type='button' class='chip' data-say="I don't understand, please write it down.">I don't understand, please write it down.</button>
+    <button type='button' class='chip' data-say='Your appointment is tomorrow at 10.'>Your appointment is tomorrow at 10.</button>
+    <button type='button' class='chip' data-say='Thank you for helping me.'>Thank you for helping me.</button>
+    <button type='button' class='chip' data-say='My name is Sarah.'>My name is Sarah.</button>
+    <button type='button' class='chip' data-say='Where is the toilet?'>Where is the toilet?</button>
+  </div>
+  <p class='muted small'>Speech recognition uses the browser's built-in online service (Chrome: Google, Edge: Microsoft), which receives the audio. Typing works in every browser and sends nothing.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script type='module' src='{% static "translator/speech_to_sign/page.js" %}'></script>
+{% endblock %}
