@@ -41,8 +41,10 @@ the camera, and pausing or lowering the hands after each sign gives the best res
 
 - **Sign → Speech**: the camera video is processed in the browser and never leaves the device. Calibration
   recordings stay in that browser.
-- **Speech → Sign**: speech is turned into text by the browser's own speech service (Google in Chrome,
-  Microsoft in Edge), so the audio is sent to them. Typing sends nothing. Mention this in GDPR statements.
+- **Speech → Sign**: in Chrome, Edge and Safari, speech is turned into text by the browser's own service
+  (Google, Microsoft or Apple), so the audio is sent to them. In other browsers (Firefox, Brave, Opera ...)
+  it is recognised on the device with Whisper and never leaves it. Typing sends nothing. Mention this in GDPR
+  statements.
 
 ## Known limits
 
@@ -50,7 +52,9 @@ the camera, and pausing or lowering the hands after each sign gives the best res
 - Speech → Sign follows the main BSL word-order rules but is not a full grammar translator. Facial expression
   and use of space, which are part of BSL grammar, cannot be shown with dictionary videos. It plays one video
   per sign, and some regional variants differ.
-- Speech recognition works only in Chrome and Edge and needs the internet (a VPN or firewall can block it).
+- Speaking works in every modern browser. Where the browser has no working speech service, on-device
+  recognition downloads a speech model the first time (about 200 MB, or 80 MB without WebGPU) and takes about
+  a second per sentence on a laptop with a graphics chip, longer on older computers.
 - The best way to improve both: record each sign 5 to 10 times with your own signers
   (see [sign-data-pipeline.md](sign-data-pipeline.md#adding-your-own-recordings)).
 

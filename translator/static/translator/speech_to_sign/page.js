@@ -1,6 +1,7 @@
 // Speech -> Sign page: listens in British English (or takes typed text) and plays the matching BSL videos
 // in order. Two video players take turns, so the next video is already loaded when one ends.
 import { createLookup } from './word_lookup.js';
+import { WhisperListener } from './whisper_listener.js';
 
 const $ = id => document.getElementById(id);
 const heard = $('heard'), caption = $('signCaption'), chips = $('signChips'), glossLine = $('signGloss');
@@ -125,15 +126,15 @@ document.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click',
 orderBox?.addEventListener('change', () => store.set('gestureflow.bslOrder', orderBox.checked ? '1' : '0'));
 
 // ---------- listening
-const FATAL = {
+// The browser's own speech service is used where it works (Chrome, Edge, Safari). Elsewhere, or when it
+// fails (Firefox has none; Brave and Opera have the API but no service), Whisper runs on the device.
+const MIC_PROBLEM = {
   'not-allowed': 'microphone permission denied — allow the microphone for this site, or type below.',
-  'service-not-allowed': 'speech recognition is blocked in this browser — type below instead.',
   'audio-capture': 'no microphone found — connect one, or type below.',
-  // The browser could not reach its speech service: offline, a VPN / firewall, or a browser without one
-  // (Brave, Opera, Vivaldi, plain Chromium have the button but no service).
-  'network': "the browser's speech service can't be reached — use Google Chrome or Microsoft Edge, turn off any VPN, or type below.",
-  'language-not-supported': 'British English speech recognition is not available here — type below instead.',
 };
+const NO_SERVICE = new Set(['network', 'service-not-allowed', 'language-not-supported']);
+const ENGINE_KEY = 'gestureflow.speechEngine';
+let whisper = null;
 
 function setListening(on) {
   listening = on;
@@ -142,10 +143,25 @@ function setListening(on) {
   startBtn.textContent = on ? 'Listening…' : 'Start Listening';
 }
 
+async function startWhisper() {
+  whisper ||= new WhisperListener({
+    onText: text => { show(text); enqueue(text); },
+    onStatus: status,
+  });
+  setListening(true);
+  try {
+    await whisper.start();
+  } catch (err) {
+    setListening(false);
+    status('');
+    show(err?.name === 'NotFoundError' ? MIC_PROBLEM['audio-capture'] : MIC_PROBLEM['not-allowed']);
+  }
+}
+
 function start() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { show('speech recognition is not supported in this browser — use Chrome or Edge, or type below.'); typed?.focus(); return; }
   if (listening) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || store.get(ENGINE_KEY) === 'whisper') { ready.then(startWhisper); return; }
   ready.then(() => {
     if (!translate) return;
     rec = new SR();
@@ -161,7 +177,15 @@ function start() {
       if (interim) show(interim.trim() + ' …', true);
     };
     rec.onerror = e => {
-      if (FATAL[e.error]) { setListening(false); show(FATAL[e.error]); }   // 'no-speech' / 'aborted': keep going
+      if (MIC_PROBLEM[e.error]) { setListening(false); show(MIC_PROBLEM[e.error]); return; }
+      if (NO_SERVICE.has(e.error)) {          // no working speech service: use Whisper from now on
+        store.set(ENGINE_KEY, 'whisper');
+        const failed = rec;
+        rec = null;
+        failed.onend = null;
+        failed.abort();
+        startWhisper();
+      }                                        // 'no-speech' / 'aborted': keep going
     };
     // Chrome stops recognition after a pause; restart while the user still wants to listen.
     rec.onend = () => { if (listening) setTimeout(() => { try { rec.start(); } catch (_) { /* already started */ } }, 250); };
@@ -171,7 +195,13 @@ function start() {
   });
 }
 
-function stop() { setListening(false); if (rec) { rec.stop(); rec = null; } show('Stopped listening.'); }
+function stop() {
+  setListening(false);
+  if (rec) { rec.stop(); rec = null; }
+  whisper?.stop();
+  status('');
+  show('Stopped listening.');
+}
 
 function clearAll() {
   clearTimeout(cardTimer);
