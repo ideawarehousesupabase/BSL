@@ -34,7 +34,7 @@ const calibHint = document.getElementById('calibHint');
 let signVideos = {};      // sign name -> dictionary video, to show how each sign is made
 
 let hands = null, pose = null, stream = null, running = false, starting = false;
-let fileset = null, delegateUsed = '';
+let fileset = null;
 let loopId = 0;          // only the newest camera loop may run
 let lastTs = 0;          // MediaPipe needs strictly increasing timestamps
 let rebuilding = false;
@@ -48,7 +48,7 @@ const session = new SignSession({
   holdFrames: 10,     // frames a hand must stay still to finish a sign
   cooldownMs: 600,    // pause after a sign is accepted
   confThresh: 40,     // minimum match score to accept
-  onAccept: (label, conf, how) => accept(label, conf, how),
+  onAccept: (label, conf) => accept(label, conf),
   onUnsure: (text, conf) => { result.textContent = text; setBar(conf); },
 });
 document.getElementById('stability')?.addEventListener('input', e => session.set('holdFrames', +e.target.value));
@@ -62,7 +62,6 @@ if (new URLSearchParams(location.search).has('debug')) {
     session.set('onDebug', info => { box.textContent = JSON.stringify(info, null, 1); });
   }
 }
-let fpsCount = 0, fpsStart = performance.now(), fps = 0;
 
 // ---------- speech
 let voice = null;
@@ -108,25 +107,21 @@ async function loadEngine() {
   status('Loading sign recognition…');
   [fileset] = await Promise.all([FilesetResolver.forVisionTasks(WASM), indexReady]);
   await createModels();
-  status(`Ready (${delegateUsed}) — ${bslSigns().length} BSL signs from the dictionary + ${RULE_GESTURES.length} demo gestures` +
-    (calibratedCount() ? ` · ${calibratedCount()} calibrated by you.` : '.'));
+  status('');
 }
 
 async function createModels() {
   const make = async (Task, file, extra, delegate) => Task.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: MODELS + file, delegate }, runningMode: 'VIDEO', ...extra,
   });
-  const used = [];
   const create = async (Task, file, extra) => {
-    try { const t = await make(Task, file, extra, 'GPU'); used.push('GPU'); return t; }
-    catch { used.push('CPU'); return make(Task, file, extra, 'CPU'); }
+    try { return await make(Task, file, extra, 'GPU'); } catch { return make(Task, file, extra, 'CPU'); }
   };
   [hands, pose] = await Promise.all([
     // Gesture Recognizer: 21 hand points per hand, plus Google's labels for some demo gestures
     create(GestureRecognizer, 'gesture_recognizer.task', { numHands: 2, minHandDetectionConfidence: 0.5 }),
     create(PoseLandmarker, 'pose_landmarker_lite.task', { numPoses: 1 }),
   ]);
-  delegateUsed = used.includes('CPU') ? 'CPU' : 'GPU';
 }
 
 // If MediaPipe reports a broken graph, close the models and load them again; the camera keeps running.
@@ -139,7 +134,7 @@ async function rebuildModels() {
     lastTs = 0;
     session.reset();
     lastError = '';
-    status('Recovered — sign recognition restarted.');
+    status('');
   } catch (e) {
     console.error('rebuild failed', e);
   } finally {
@@ -258,7 +253,6 @@ async function showKnownSigns() {
 function status(t) { if (statusLine) statusLine.textContent = t; }
 
 // ---------- calibration (record each sign SAMPLES times; examples stay in this browser)
-const calibratedCount = () => Object.values(personal).filter(p => exampleCount(p) >= SAMPLES).length;
 function allLabels() {
   const seen = new Map();
   for (const l of [...bslSigns().map(s => s.label), ...RULE_GESTURES]) if (!seen.has(keyFor(l))) seen.set(keyFor(l), l);
@@ -405,7 +399,11 @@ resetAllBtn?.addEventListener('click', resetAll);
 let lastError = '';
 function reportError(where, e) {
   const msg = `${where}: ${e && e.message ? e.message : e}`;
-  if (msg !== lastError) { lastError = msg; console.error(where, e); status('Problem — ' + msg + ' (still running)'); }
+  if (msg !== lastError) {
+    lastError = msg;
+    console.error(where, e);
+    status('Sign recognition hit a problem. If it stops responding, press Stop and then Start.');
+  }
 }
 
 function onFrame(now, id) {
@@ -436,7 +434,6 @@ function onFrame(now, id) {
       reportError('sign matching', e);
       session.reset();
     }
-    tickFps();
   } catch (e) {
     reportError('hand detection', e);
     rebuildModels();      // a MediaPipe graph error is permanent until the models are recreated
@@ -444,10 +441,10 @@ function onFrame(now, id) {
   if (running && id === loopId) video.requestVideoFrameCallback(n => onFrame(n, id));
 }
 
-function accept(label, conf, how) {
+function accept(label, conf) {
   words.push(label);
   setBar(conf);
-  result.textContent = `${label} • Confidence: ${conf}% — ${how}`;
+  result.textContent = label;
   const joined = words.slice(-3).join(' ').toLowerCase();
   for (const [pattern, sentence] of Object.entries(SENTENCE_PATTERNS)) {
     if (joined.endsWith(pattern)) {
@@ -467,17 +464,6 @@ function renderSentence() {
 }
 
 function setBar(c) { if (confBar) confBar.style.width = Math.max(0, Math.min(100, c)) + '%'; }
-
-function tickFps() {
-  fpsCount++;
-  const now = performance.now();
-  if (now - fpsStart >= 1000) {
-    fps = Math.round((fpsCount * 1000) / (now - fpsStart));
-    fpsCount = 0; fpsStart = now;
-    if (!lastError) status(`Running (${delegateUsed}) · ${fps} fps · ${bslSigns().length} BSL signs + ${RULE_GESTURES.length} demo gestures` +
-      (calibratedCount() ? ` · ${calibratedCount()} calibrated` : ''));
-  }
-}
 
 // ---------- drawing (accounts for the video being cropped with object-fit: cover)
 const CONNS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20]];

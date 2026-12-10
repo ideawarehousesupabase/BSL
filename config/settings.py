@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -91,8 +92,10 @@ TEMPLATES = [
     },
 ]
 
-# PostgreSQL (e.g. Supabase) when DATABASE_URL is set, SQLite for local development.
-if os.getenv('DATABASE_URL'):
+# PostgreSQL (e.g. Supabase) when DATABASE_URL is set, SQLite for local development and for tests
+# (so "manage.py test" never creates databases on the hosted server).
+RUNNING_TESTS = sys.argv[1:2] == ['test']
+if os.getenv('DATABASE_URL') and not RUNNING_TESTS:
     import dj_database_url
 
     DATABASES = {

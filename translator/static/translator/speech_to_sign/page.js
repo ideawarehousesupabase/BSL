@@ -22,10 +22,6 @@ if (orderBox) orderBox.checked = store.get('gestureflow.bslOrder') !== '0';
 
 const ready = fetch('/static/translator/data/speech_index.json').then(r => r.json()).then(index => {
   translate = createLookup(index);
-  const keys = Object.keys(index.signs);
-  const phrases = keys.filter(k => k.includes('-')).length;
-  const words = keys.filter(k => !k.includes('-') && !/^[a-z]$/.test(k)).length;
-  status(`${words} BSL signs and ${phrases} phrases, plus fingerspelling for any other word.`);
 }).catch(() => status('Could not load the sign dictionary.'));
 
 function status(t) { if (statusLine) statusLine.textContent = t; }
