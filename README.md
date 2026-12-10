@@ -28,8 +28,7 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Speech recognition uses the browser's own service in Chrome, Edge and Safari, and Whisper on the device in
-other browsers (`translator/static/translator/speech_to_sign/whisper_*.js`).
+Use Chrome or Edge: speech recognition uses the browser's built-in service.
 
 ## Project structure
 
